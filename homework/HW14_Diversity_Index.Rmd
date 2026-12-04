@@ -1,6 +1,6 @@
 ---
 title: "Diversity Index for Maryland Cities"
-author: "Your Name"
+author: "Talia Macchi"
 ---
 
 ```{r setup, include=FALSE}
@@ -18,7 +18,7 @@ A score of 0 indicates no diversity (everyone is the same race/ethnicity), while
 
 Run the following code to load the data, then examine it and describe what it contains. Based on the raw numbers alone, which cities stand out as diverse to you?
 
-**ANSWER HERE**
+Based on the raw numbers alone, Wheaton, Silver Spring and North Laurel stand out as diverse to me. 
 
 ```{r load-data}
 md_cities <- read_csv("https://raw.githubusercontent.com/dwillis/jour405/refs/heads/main/data/usat_diversity_index.csv")
@@ -60,7 +60,7 @@ md_cities <- md_cities |>
 
 The race probability is the sum the squared probabilities for each of the races. It represents the probability that two people randomly chosen from the same city will be of the same race. Which city has the highest race probability, and why do you think that is?
 
-**ANSWER HERE**
+Summerfield has the highest race probability because the percent of Black residents compared to the other races is very high at about 87%. This means it is very likely that two people randomly chosen will be Black. 
 
 ```{r race-prob}
 md_cities <- md_cities |>
@@ -77,7 +77,7 @@ View(md_cities)
 
 Hispanic origin is not a race but an ethnicity or nationality – and a separate Census question. The probability someone is Hispanic or not Hispanic must be calculated separately from race, and Hisp_Prob is the probability that two randomly selected people will be Hispanic or not. That's an important distinction, because unlike race probability, this measures the likelihood of a binary question: that both random people will be Hispanic. What do you notice about the cities with the *lowest* Hisp_Prob scores?
 
-**ANSWER HERE**
+I noticed that the cities with the lowest Hisp_Prob scores have an even mix of Hispanic and non-Hispanic residents. The city with the lowest score is 44.3% hispanic and 55.7% non-hispanic and the second lowests is 57.1% hispanic and 42.9% non-hispanic. So, two randomly selected residents are equally most likely to fall into the same category as they are to fall into differenct categories. 
 
 ```{r ethnicity}
 md_cities <- md_cities |>
@@ -110,7 +110,7 @@ md_cities <- md_cities |>
 
 The final step is to calculate the probability that two people randomly chosen WILL NOT BE OF THE SAME RACE OR ETHNICITY. In other words, the highest index scores will be cities where those two random people will be from different backgrounds. Put simply, more diverse. Which cities are the top 3, and where are they located? Look at the bottom of the list - which city is the least diverse, and where is it?
 
-**ANSWER HERE**
+The top three most diverse places are Langley Park, Wheaton and Adelphi. Langley Park and Adelphi are in Prince George's County and Wheaton is in Montgomery County. The least three diverse places are Largo and Lake Arbor, which are both in Prince George's County, and Lake Shore which is in Anne Arundel County. I'm surprised some placees in Prince George's County are very diverse and some are not. 
 
 ```{r diversity-index}
 md_cities <- md_cities |>
@@ -126,4 +126,14 @@ View(md_cities)
 
 Given the data that you've produced here, write a headline and lede of the most interesting story from this exercise, and add below that details on how you would report it out: who you'd talk to and the questions you'd ask. When you describe the Diversity Index values, do so in a similar way to how USA Today did; the raw values themselves won't mean much to readers.
 
-**ANSWER HERE**
+Headline: Two Prince George's County communities rank among Maryland's most diverse. Two rank near the bottom.
+
+Lede: Prince George's County landed near both ends of a ranking of racial and ethnic diversity in Maryland. Langley Park and Adelphi placed in the top three most diverse communities, while Largo and Lake Arbor ranked in the bottom three. In Langley Park, there is about a 97% chance that two randomly selected residents differ by race. In Largo, that chance drops to about 18%. 
+
+Sources: Census Bureau data specialist, PG County mayor or someone who works in housing, people who have lived in the communities for awhile and also people who just moved there, business owners in the communities. 
+
+Questions: 
+- Has the gap between the most and least diverse communities changed over time? If so, how?
+- Do you notice a sharp difference in diversity among these communities? What differnce do you see in their demographics?
+- What brought you to this neighborhood? What type of people are in your community/who do you normally interact with?
+- What type of customers do you get? What languages do you hear?
