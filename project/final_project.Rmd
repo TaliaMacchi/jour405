@@ -1,0 +1,264 @@
+---
+title: "Final Project"
+name: Talia Macchi
+---
+
+*AI Disclosure: I used AI to help me organize the tests I ran throughout this project in a logical order and eliminate any redundant tests. I also reviewed all code to ensure it was consistent with the code I had used in past assignments. I used it to help me make my bar chart look visually appealing and help create the two-proportion test*
+
+#Claim: Songs that debut on the Billboard Hot 100 during the summer months achieve greater chart success within their first year than songs that debut in other seasons.
+
+# Task 1: Load data. 
+
+I removed popular Christmas songs from the dataset because their seasonal popularity could skew my results. 
+
+```{r}
+library(tidyverse)
+
+billboard <- read_csv("hot100.csv") |>
+  filter(
+    !Song %in% c(
+       "all i want for christmas is you",
+    "last christmas",
+    "jingle bell rock",
+    "rockin' around the christmas tree",
+    "feliz navidad",
+    "white christmas",
+    "it's the most wonderful time of the year",
+    "the christmas song",
+    "sleigh ride",
+    "a holly jolly christmas"
+    )
+  )
+
+glimpse(billboard)
+```
+
+#Task 2: Find song debut dates 
+
+I removed any missing dates and made the chart into an easier-to-read format. I then found the first and last dates in the dataset as well as the date each song debuted on the chart. I also calculated when each song's first year on the chart would end so I could measure each song's success over the same amount of time. 
+```{r}
+library(lubridate)
+
+charts <- billboard |>
+  mutate(Date = as.Date(Date)) |>
+  filter(!is.na(Date))
+
+data_start <- min(charts$Date)
+data_end <- max(charts$Date)
+
+# Find each song's first chart appearance.
+song_debuts <- charts |>
+  group_by(Song, Artist) |>
+  summarise(
+    debut_date = min(Date),
+    .groups = "drop"
+  ) |>
+  mutate(first_year_end = debut_date %m+% years(1))
+
+```
+I now have a dataset the includes each song, it's artist, its debut date and the date one year after its debut. 
+
+
+##Task 3: Filter songs by their first year on the chart
+
+I removed songs that appeared on the first date in the dataset as I can't determine whether they had debuted earlier. I also removed songs that debuted less than a year before the dataset ended so that every song had a full year of data to look at. 
+```{r}
+eligible_songs <- song_debuts |>
+  filter(
+    debut_date > data_start,
+    first_year_end <= data_end
+  )
+
+first_year_appearances <- charts |>
+  inner_join(eligible_songs, by = c("Song", "Artist")) |>
+  filter(Date >= debut_date, Date < first_year_end)
+```
+
+I now have a dataset that only includes chart appearances within the first year of each eligible song's debut.
+
+#Task 4: Measuring each song's first year success 
+
+Using each song's first year of chart appearances, I calculated how many weeks it spend on the chart, its highest ranking and whether it reached top 10. I then separated songs into two groups based on whether they debuted during the summer or rest of the year to compare their success. June, July and August are considered summer months. 
+
+```{r}
+song_first_year <- first_year_appearances |>
+  group_by(Song, Artist, debut_date) |>
+  summarise(
+    first_year_weeks = n_distinct(Date),
+    first_year_peak = if (all(is.na(Rank))) {
+      NA_real_
+    } else {
+      min(Rank, na.rm = TRUE)
+    },
+    .groups = "drop"
+  ) |>
+  mutate(
+    debut_month = month(debut_date),
+    summer_group = if_else(debut_month %in% c(6, 7, 8), "Summer", "Other"),
+    first_year_top_10 = first_year_peak <= 10
+  )
+```
+
+I now have one row per song that shows when it debuted, how many weeks it spend on the chart, its highest ranking and whether it reached the Top 10 within its first year. Each song is also labeled as either "summer" or "other" so I can start comparing the success of the two groups. 
+
+#Task 5: Compare the "summer" songs and "other" songs
+
+I calculated the average and median number of weeks songs spent on the chart and their peak positions for both groups. I also calculated the standard deviation to see how much the number of weeks varied in each group. 
+
+```{r}
+song_first_year |>
+  group_by(summer_group) |>
+  summarise(
+    songs = n(),
+    mean_weeks = mean(first_year_weeks),
+    median_weeks = median(first_year_weeks),
+    sd_weeks = sd(first_year_weeks),
+    mean_peak = mean(first_year_peak, na.rm = TRUE),
+    median_peak = median(first_year_peak, na.rm = TRUE)
+  )
+```
+Songs that debuted in the summer spent an average of 11.03 weeks on the chart and songs that debuted in the other seasons spend an average of 10.97 weeks on the chart. Summer songs reached an average peak position of 49.90 compared to 46.93 for the non-summer songs. Both groups had a median of nine weeks on the chart and a median peak position of 47. These differences are very small, so I will run tets to see whether these results are statistically significant. 
+
+------------
+
+#Task 6: Create bar chart to compare average weeks on the chart by debut month
+
+I calculated the average number of weeks songs spent on the chart within their first year based on the month they debuted. I then created a bar chart highlighting the summer months to see whether any months stood out. 
+
+```{r}
+song_first_year |>
+  group_by(debut_month, summer_group) |>
+  summarise(mean_weeks = mean(first_year_weeks), .groups = "drop") |>
+  ggplot(aes(
+    x = factor(debut_month, levels = 1:12, labels = month.abb),
+    y = mean_weeks,
+    fill = summer_group
+  )) +
+  geom_col() +
+  scale_fill_manual(values = c("Summer" = "#D9574F", "Other" = "#B8C2CC")) +
+  labs(
+    title = "Average first-year chart weeks by debut month",
+    x = "Debut month",
+    y = "Average weeks on the chart",
+    fill = NULL
+  ) +
+  theme_minimal()
+```
+
+Songs averaged about 11 weeks on the chart in their first year, regardless of which month they debuted. August had the highest average of the three summer months, and November had the highest average overall. The bars look close, so next I’ll use a Welch t-test to see whether summer debuts and songs that debuted during the rest of the year differed in their average chart weeks. 
+
+#Task 7: Run a Welch T-Test
+
+```{r}
+t.test(first_year_weeks ~ summer_group, data = song_first_year)
+```
+The p-value is 0.5906 which is larger than the significance level of 0.05, so the difference is not statistically significant. 
+
+#Task 8: Counting songs that reached the top 10
+
+I calculated how many songs in each group reached the Top 10 within their first year, along with the total number of songs in each group. 
+
+```{r}
+top_10_counts <- song_first_year |>
+  filter(!is.na(first_year_top_10)) |>
+  group_by(summer_group) |>
+  summarise(
+    top_10_songs = sum(first_year_top_10),
+    total_songs = n()
+  )
+```
+
+Since more songs debuted during the rest of the year than during the summer, looking at percentages will allow me to make a better comparison. 
+
+#Task 9: Run a two-proportion test
+
+I ran a two-proportion test to determine whether there was a statistically significant difference between the percentage of summer and non summer songs that reached the top 10 within their first year.
+
+```{r}
+prop.test(
+  x = top_10_counts$top_10_songs,
+  n = top_10_counts$total_songs
+)
+```
+The two-proportion test produced a p-value of 0.5784 which is greater than the significance level of 0.05. About 16.40% of summer songs reached with the Top 10 within their first year, compared to 16.68% of non-summer songs. Although the non-summer songs were slightly more likely to reach the Top 10, the difference was not statistically significant. 
+
+#Task 10: Perform a chi-square test to compare Top 10 success across seasons
+
+I've already compared songs that debuted during the summer to songs that debuted during the rest of the year. I wanted to break down this further to see whether songs that debuted duing certain seasons were more likely to reach the Top 10 within their first year. 
+
+```{r}
+#separate songs into four seasons based on their debut month 
+song_first_year <- song_first_year |>
+  mutate(
+    season = case_when(
+      debut_month %in% c(12, 1, 2) ~ "Winter",
+      debut_month %in% c(3, 4, 5) ~ "Spring",
+      debut_month %in% c(6, 7, 8) ~ "Summer",
+      debut_month %in% c(9, 10, 11) ~ "Fall"
+    )
+  )
+
+#calculate the percentage of songs that reached the top 10 for each season
+
+song_first_year |>
+  filter(!is.na(first_year_top_10)) |>
+  group_by(season) |>
+  summarise(
+    total_songs = n(),
+    top_10_songs = sum(first_year_top_10),
+    percent_top_10 = mean(first_year_top_10) * 100
+  )
+
+#perform a chi-square test to compare top 10 success across seasons
+season_table <- table(
+  song_first_year$season,
+  song_first_year$first_year_top_10
+)
+
+season_table
+
+chisq_result <- chisq.test(season_table)
+
+chisq_result
+
+#compare the observed and expected number of top 10 songs for each season 
+chisq_result$observed
+
+chisq_result$expected
+```
+I found that songs debuted in the fall had the highest percent of songs reach the top 10 at 17.22%, followed by spring at 16.54%, summer and 16.40% and winter at 16.26%. When looking at the observed and expected frequencies, 1,248 summers songs reached the Top 10, which is fewer than the expected 1,264. 
+
+#Task 11: Compare chart success across decades
+
+Since the chart spans for many decades, I want to see whether songs that debuted during the summer performed better during certain decades. I separated songs by decade and compared the average number of weeks on the chart and average peak positions for both groups. 
+
+```{r}
+song_first_year |>
+  mutate(
+    debut_year = year(debut_date),
+    decade = (debut_year %/% 10) * 10
+  ) |>
+  group_by(decade, summer_group) |>
+  summarise(
+    songs = n(),
+    mean_weeks = mean(first_year_weeks, na.rm = TRUE),
+    mean_peak = mean(first_year_peak, na.rm = TRUE),
+    .groups = "drop"
+  )
+```
+
+After comparing each decade, I found that summer songs performed better in some decades. The biggest difference I saw was in the 2020s when summer songs spend an average of 8.72 on the chart compared to 7.55 weeks for non-summer songs. Summer songs also had a higher average peak positions of 48.83 compared to 52.06 for non-summer songs. Overall, I did not notice a consistent pattern of summer songs performing better across decades. 
+
+
+#Story Pitch, Reporting Plan
+
+Pitch: Every year, music fans debate which song deserves the title of "song of the summer." Are songs that debut in the summer more successful than those that debut during other seasons? A analysis of more than six decades of Billboard Hot 100 data found no statistically significant increase in success for songs that debuted in the summer. This story could explore why the concept of a "song of the summer" holds so much meaning despite these findings.   
+
+Main findings: My analysis of Billboard hot 100 data did not support my claim  that ongs that debut on the Billboard Hot 100 during the summer months achieve greater chart success within their first year than songs that debut in other seasons. Summer debuts spend an average of 11.03 weeks on the char compated to 10.97 weeks for non-summer debuts. 16.40% of summer debuts reached the Top 10 compared for 16.68% of non-summer debuts. Further, neither difference was statistically significant. Although summer debuts performed better during certain decades, there was not a consistent pattern that suggested that debuting songs in the summer led to greater success. 
+
+Potential Problems: A song's debut date on that Billboard Hot 100 does not necessarily reflect its release date. A song could have also debuted in the spring and reached its peak in the summer. I removed 10 popular holiday songs from the dataset to prevent their seasonal popularity from skewing my results, but there is a good chance other holiday songs are in the dataset. 
+
+Reporting Plan: I would examine previous "songs of the summer" to see when they debuted and when they reached their peak position. I would interview music fans about why they think certain songs become associated with the summer and what makes the memorable. I would also interview Billboard chart analysts to better understand what contributes to a songs's chart success and what patterns they see in the charts over the years. I could also speak to people who work at record labels and ask if there is strategy to when they release certain songs and what influences those choices. 
+
+
+
